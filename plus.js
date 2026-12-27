@@ -2,7 +2,7 @@ const link=h=>`${location.origin}/#${h}`;
 const share=async h=>{if(navigator.share)await navigator.share({url:link(h)}).catch(()=>{});else{await navigator.clipboard.writeText(link(h));toast('Link copied')}};
 const face=p=>p.avatar_url?`<img src="${esc(p.avatar_url)}" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover">`:'';
 const basePost=submit.post;
-submit.post=async v=>{if(v.file.type.startsWith('video')){const el=document.createElement('video');el.src=URL.createObjectURL(v.file);await new Promise((ok,no)=>{el.onloadedmetadata=ok;el.onerror=no});if(el.duration>60)throw Error('Videos must be 1 minute or shorter.')}await basePost(v)};
+submit.post=async v=>{if(v.file.type.startsWith('video')){const el=document.createElement('video');el.src=URL.createObjectURL(v.file);await new Promise((ok,no)=>{el.onloadedmetadata=ok;el.onerror=no});if(el.duration>60&&isFinite(el.duration))throw Error('Videos must be 1 minute or shorter.')}await basePost(v)};
 const tags=t=>esc(t).replace(/(^|\s)([#@])([\p{L}\p{N}_]+)/gu,(m,s,k,w)=>`${s}<a href="#${k==='#'?'search':'u'}-${w}">${k}${w}</a>`);
 const av=u=>`<span class="ring" translate="no">${u.avatar_url?`<img src="${esc(u.avatar_url)}" alt="">`:`<i>${esc(u.full_name?.[0]||'K')}</i>`}</span>`;
 const card=i=>{const liked=i.post_likes.some(l=>l.user_id===me?.id),a=i.author;return `<article class="ig"><header><a href="#u-${esc(a.username)}">${av(a)}</a><a href="#u-${esc(a.username)}" translate="no"><b>${esc(a.username)}</b></a>${i.author_id!==me?.id?`<button class="fl" data-uid="${i.author_id}">Follow</button>`:''}${i.author_id===me?.id?`<details><summary>•••</summary>${form('edit',`<input type="hidden" name="id" value="${i.id}">`+input('caption','Caption','text',`value="${esc(i.caption)}"`),'Save')}<button data-a="del" data-id="${i.id}">Delete</button></details>`:''}</header>
@@ -199,4 +199,37 @@ body:has(.reels) nav{display:none}body:has(.reels) main{padding:0;max-width:none
 @media(max-width:800px){.reels{bottom:calc(62px + env(safe-area-inset-bottom,0px))}
 nav>a[href="#reels"],nav>a[href="#create"],nav #account a[href="#me"],nav #account [data-a="out"]{display:none!important}
 nav>#find,nav.open>#find{display:block;width:auto;padding:6px 14px;margin:0 8px 0 auto}nav.open>a:not(#find),nav.open>select,nav.open>#account{order:2}}
+</style>`);
+let camStream=null,camRec=null,camFacing='environment',camVideo=false,camTry=0;
+const camStop=()=>{camTry++;if(camRec?.state==='recording'){camRec.onstop=null;camRec.stop()}camStream?.getTracks().forEach(t=>t.stop());camStream=camRec=null};
+const camClose=()=>{camStop();$('#cam')?.remove()};
+const camUse=file=>{camClose();const i=$('.drop input');if(!i)return;const d=new DataTransfer();d.items.add(file);i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))};
+const camStart=async()=>{camStop();const id=camTry,note=$('#cam p');
+ try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:camFacing,width:{ideal:1280},height:{ideal:720}},audio:camVideo});
+  if(id!==camTry||!$('#cam')){s.getTracks().forEach(t=>t.stop());return}camStream=s;const v=$('#cam video');v.srcObject=s;v.style.transform=camFacing==='user'?'scaleX(-1)':'';note.textContent=''}
+ catch{if(note)note.textContent='Camera is not available. Allow camera access in Chrome, or choose from your gallery.'}};
+const camOpen=()=>{if(!me||$('#cam'))return;
+ document.body.insertAdjacentHTML('beforeend',`<div id="cam"><video autoplay muted playsinline></video><p></p><button data-c="close" class="cx" aria-label="Close">✕</button><div class="cbar"><div class="modes"><button data-c="photo" class="on">PHOTO</button><button data-c="video">VIDEO</button></div><div class="ctl"><button data-c="gallery" aria-label="Gallery">🖼<small>Gallery</small></button><button data-c="shot" class="shot" aria-label="Capture"></button><button data-c="flip" aria-label="Switch camera">⟲<small>Flip</small></button></div></div></div>`);camVideo=false;camStart()};
+const camShot=()=>{if(!camStream)return;const v=$('#cam video'),b=$('#cam .shot');
+ if(!camVideo){if(!v.videoWidth)return;const c=document.createElement('canvas'),g=c.getContext('2d');c.width=v.videoWidth;c.height=v.videoHeight;if(camFacing==='user'){g.translate(c.width,0);g.scale(-1,1)}g.drawImage(v,0,0);c.toBlob(x=>camUse(new File([x],'camera.jpg',{type:'image/jpeg'})),'image/jpeg',.92);return}
+ if(camRec){camRec.stop();return}
+ const type=['video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),parts=[];const rec=camRec=new MediaRecorder(camStream,{mimeType:type});
+ rec.ondataavailable=e=>parts.push(e.data);rec.onstop=()=>camUse(new File(parts,'camera.'+type.split('/')[1],{type}));rec.start();b.classList.add('rec');setTimeout(()=>{if(rec.state==='recording')rec.stop()},59000)};
+document.addEventListener('click',e=>{if(e.target.closest('a[href="#create"]')&&location.hash==='#create')camOpen();
+ const a=e.target.closest('[data-c]')?.dataset.c;if(!a)return;
+ if(a==='close')camClose();if(a==='shot')camShot();if(a==='gallery'){$('.drop input')?.click();camClose()}
+ if(camRec)return;
+ if(a==='flip'){camFacing=camFacing==='user'?'environment':'user';camStart()}
+ if(a==='photo'||a==='video'){camVideo=a==='video';document.querySelectorAll('.modes button').forEach(x=>x.classList.toggle('on',x.dataset.c===a));camStart()}});
+addEventListener('hashchange',()=>location.hash==='#create'?camOpen():camClose());
+setTimeout(()=>{if(location.hash==='#create')camOpen()},1500);
+document.head.insertAdjacentHTML('beforeend',`<style>
+#cam{position:fixed;inset:0;z-index:8;background:#000}#cam video{width:100%;height:100%;object-fit:cover}
+#cam p{position:absolute;top:40%;left:24px;right:24px;text-align:center;color:#fff}#cam button{background:none;box-shadow:none;color:#fff}
+#cam .cx{position:absolute;top:14px;left:12px;font-size:1.6rem;text-shadow:0 1px 6px #000}
+.cbar{position:absolute;left:0;right:0;bottom:0;padding:10px 0 calc(22px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.modes{display:flex;justify-content:center;gap:6px}#cam .modes button{font-size:.85rem;opacity:.55}#cam .modes .on{opacity:1}
+.ctl{display:flex;justify-content:space-around;align-items:center}.ctl small{display:block;font-size:.7rem}.ctl button{font-size:1.6rem;min-width:80px}
+#cam .shot{width:78px;height:78px;min-width:78px;padding:0;border-radius:50%;background:#fff;border:5px solid #000;outline:4px solid #fff}
+#cam .shot.rec{background:#ff3b5c;transform:scale(.85);animation:pop 1s infinite}
 </style>`);
