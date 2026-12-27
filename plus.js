@@ -134,13 +134,14 @@ pages.settings=async()=>{if(need())return;const p=await mine(),row=(h,i,t)=>`<a 
  return `<div class="col"><h2><a href="#me">←</a> Settings and privacy</h2>${row('edit','👤','Edit profile')}${row('dashboard','📊','My activity and payments')}${row('chat','✉','Messages')}<h3>Privacy</h3>${sw('is_private','🔒 Only followers see my posts')}${sw('dm_followed_only','💬 Only people I follow can message me')}<h3>Account</h3>${form('pass',input('password','New password (8+ characters)','password','required minlength="8"'),'Change password')}<br>${row('support','❓','Help and support')}<button class="set" data-a="out">Log out</button></div>`};
 submit.me=async v=>{const d={full_name:v.full_name,username:v.username,bio:v.bio,story:v.story};if(v.photo.size)d.avatar_url=db.storage.from('media').getPublicUrl(await upload('media',v.photo)).data.publicUrl;ok(await db.from('profiles').update(d).eq('id',me.id));toast('Saved');location.hash='u-'+v.username};
 submit.pass=async v=>{ok(await db.auth.updateUser({password:v.password}));toast('Password changed');render()};
+const spk=q=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="#fff"/>${q?'<path d="m16 9 6 6m0-6-6 6"/>':'<path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>'}</svg>`;
 let quiet=true;
 const paint=(uid,on)=>document.querySelectorAll(`.fl[data-uid="${uid}"]`).forEach(b=>{b.dataset.on=on?1:'';b.textContent=on?'Following':'Follow'});
-const decorate=async()=>{app.querySelectorAll('.ig video,.reels video').forEach(v=>{if(v.dataset.s)return;v.dataset.s=1;v.controls=false;v.loop=v.playsInline=true;v.muted=quiet;const w=document.createElement('div');w.className='vw';v.before(w);w.append(v);w.insertAdjacentHTML('beforeend',`<button class="snd" aria-label="Sound">${quiet?'🔇':'🔊'}</button>`);seen.observe(v)});
+const decorate=async()=>{app.querySelectorAll('.ig video,.reels video').forEach(v=>{if(v.dataset.s)return;v.dataset.s=1;v.controls=false;v.loop=v.playsInline=true;v.muted=quiet;const w=document.createElement('div');w.className='vw';v.before(w);w.append(v);w.insertAdjacentHTML('beforeend',`<button class="snd" aria-label="Sound">${spk(quiet)}</button>`);seen.observe(v)});
  if(!me||!app.querySelector('.fl'))return;const {data}=await db.from('follows').select('following_id').eq('follower_id',me.id);data?.forEach(f=>paint(f.following_id,true))};
 new MutationObserver(decorate).observe(app,{childList:true});
 document.addEventListener('click',async e=>{const t=e.target;
- if(t.closest('.snd')||t.matches('.ig video,.reels video')){quiet=!quiet;app.querySelectorAll('video[data-s]').forEach(v=>v.muted=quiet);app.querySelectorAll('.snd').forEach(b=>b.textContent=quiet?'🔇':'🔊');return}
+ if(t.closest('.snd')||t.matches('.ig video,.reels video')){quiet=!quiet;app.querySelectorAll('video[data-s]').forEach(v=>v.muted=quiet);app.querySelectorAll('.snd').forEach(b=>b.innerHTML=spk(quiet));return}
  if(t.matches('img.media')){location.hash=t.closest('article').querySelector('a[href^="#u-"]').hash;return}
  const b=t.closest('.fl');if(!b||need())return;const on=!!b.dataset.on,id=b.dataset.uid;b.disabled=true;
  const{error}=on?await db.from('follows').delete().match({follower_id:me.id,following_id:id}):await db.from('follows').insert({follower_id:me.id,following_id:id});b.disabled=false;error?toast(error.message):paint(id,!on)});
@@ -166,3 +167,36 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #splash p{margin:0;min-height:1.6em;color:#cfc6ff;text-align:center;padding:0 20px}#splash p span{display:inline-block;opacity:0;margin:0 .18em;animation:rise .5s forwards}
 </style>`);
 $('#splash i')?.insertAdjacentHTML('afterend',`<strong>Kodra</strong><p>${'Dream big. Build boldly. Shine together.'.split(' ').map((w,i)=>`<span style="animation-delay:${.5+i*.28}s">${w}</span>`).join('')}</p>`);
+const stamp=(g,w,h,user,logo)=>{const u=Math.min(w,h)/20,x=w-u,y=h-u*2;g.save();g.textAlign='right';g.textBaseline='alphabetic';g.fillStyle='#fff';g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=u/3;
+ g.drawImage(logo,x-u*2,y-u*3.4,u*2,u*2);g.font=`bold ${u}px sans-serif`;g.fillText('Kodra',x,y);g.font=`${u*.75}px sans-serif`;g.fillText('@'+user,x,y+u);g.restore()};
+const give=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+const save=async(src,user,isVideo,ac)=>{const logo=new Image();logo.src=$('link[rel=icon]').href;await logo.decode();
+ const res=await fetch(src);if(!res.ok)throw Error('Download failed. Please try again.');const url=URL.createObjectURL(await res.blob()),c=document.createElement('canvas'),g=c.getContext('2d');
+ if(!isVideo){const im=new Image();im.src=url;await im.decode();c.width=im.naturalWidth;c.height=im.naturalHeight;g.drawImage(im,0,0);stamp(g,c.width,c.height,user,logo);give(await new Promise(r=>c.toBlob(r,'image/jpeg',.92)),`kodra-${user}.jpg`);return}
+ const v=document.createElement('video');v.src=url;v.playsInline=true;await new Promise((r,j)=>{v.onloadeddata=r;v.onerror=()=>j(Error('This video cannot be saved on this phone.'))});
+ const k=Math.min(1,720/Math.min(v.videoWidth,v.videoHeight));c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
+ const out=ac.createMediaStreamDestination();ac.createMediaElementSource(v).connect(out);
+ const type=['video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+ const rec=new MediaRecorder(new MediaStream([...c.captureStream(30).getTracks(),...out.stream.getTracks()]),{mimeType:type}),parts=[];rec.ondataavailable=e=>parts.push(e.data);
+ const draw=()=>{g.drawImage(v,0,0,c.width,c.height);stamp(g,c.width,c.height,user,logo);if(!v.ended)requestAnimationFrame(draw)};
+ const done=new Promise(r=>rec.onstop=r);v.onended=()=>rec.stop();await v.play();rec.start();draw();await done;
+ give(new Blob(parts,{type}),`kodra-${user}.${type.includes('mp4')?'mp4':'webm'}`)};
+const addDl=()=>app.querySelectorAll('.ig .act,.reels .side').forEach(n=>{if(!n.querySelector('[data-dl]')&&n.closest('article,section').querySelector('video,img.media'))n.insertAdjacentHTML('beforeend','<button data-dl aria-label="Download">⬇</button>')});
+new MutationObserver(addDl).observe(app,{childList:true});addDl();
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-dl]');if(!b)return;const box=b.closest('article,section'),m=box.querySelector('video,img.media'),isVideo=m.tagName==='VIDEO',user=box.querySelector('a[href^="#u-"]').hash.slice(3),ac=isVideo?new AudioContext():null;
+ b.disabled=true;b.textContent='⏳';toast(isVideo?'Preparing your video. Keep this screen open.':'Preparing your photo…');
+ try{await ac?.resume();await save(m.currentSrc||m.src,user,isVideo,ac);toast('Saved to Downloads')}catch(x){toast(x.message)}ac?.close();b.disabled=false;b.textContent='⬇'});
+pages.about=()=>`<div class="col"><div class="intro"><h2>About Kodra</h2><p>Where Ethiopian builders shine.</p></div>
+<div class="card"><h3>The platform</h3><p>Ethiopian developers have creative minds that can build world-changing things, but many struggle alone with little money, support or resources. Kodra gives them one place to share their work, find an audience, teach, host exhibitions and get hired.</p></div><br>
+<div class="card"><h3>The creator</h3><p><b translate="no">Ermias Tigistu</b>, founder of Kodra, built it so that skill and passion from any background can be seen.</p></div>
+<h3 style="margin-top:22px">Contact</h3>${[['https://www.linkedin.com/search/results/people/?keywords=Ermias%20Tigistu','LinkedIn','Ermias Tigistu'],['https://t.me/blue_rain21','Telegram','@blue_rain21'],['mailto:startupermi@gmail.com','Gmail','startupermi@gmail.com']].map(([h,t,v])=>`<a class="set" href="${h}" target="_blank" rel="noopener"><span><b>${t}</b><br><small translate="no">${v}</small></span>↗</a>`).join('')}</div>`;
+$('#account').insertAdjacentHTML('beforebegin','<a href="#about">About us</a>');
+document.head.insertAdjacentHTML('beforeend',`<style>
+.vw .snd,.reels .snd{display:grid;place-items:center;width:42px;height:42px;padding:0;border-radius:50%;background:rgba(10,10,30,.45);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(10px);box-shadow:0 4px 18px rgba(0,0,0,.35)}
+body:has(.reels) nav{display:none}body:has(.reels) main{padding:0;max-width:none}
+.reels{position:fixed;inset:0;height:auto;max-width:520px;border-radius:0;background:#000;z-index:1;scrollbar-width:none}
+.go main>.reels{animation:none}.reels video{width:100%;height:100%;object-fit:cover}.reels .snd{top:calc(14px + env(safe-area-inset-top,0px));right:14px}
+@media(max-width:800px){.reels{bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+nav>a[href="#reels"],nav>a[href="#create"],nav #account a[href="#me"],nav #account [data-a="out"]{display:none!important}
+nav>#find,nav.open>#find{display:block;width:auto;padding:6px 14px;margin:0 8px 0 auto}nav.open>a:not(#find),nav.open>select,nav.open>#account{order:2}}
+</style>`);
