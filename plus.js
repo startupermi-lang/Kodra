@@ -5,7 +5,7 @@ const basePost=submit.post;
 submit.post=async v=>{if(v.file.type.startsWith('video')){const el=document.createElement('video');el.src=URL.createObjectURL(v.file);await new Promise((ok,no)=>{el.onloadedmetadata=ok;el.onerror=no});if(el.duration>60)throw Error('Videos must be 1 minute or shorter.')}await basePost(v)};
 const tags=t=>esc(t).replace(/(^|\s)([#@])([\p{L}\p{N}_]+)/gu,(m,s,k,w)=>`${s}<a href="#${k==='#'?'search':'u'}-${w}">${k}${w}</a>`);
 const av=u=>`<span class="ring" translate="no">${u.avatar_url?`<img src="${esc(u.avatar_url)}" alt="">`:`<i>${esc(u.full_name?.[0]||'K')}</i>`}</span>`;
-const card=i=>{const liked=i.post_likes.some(l=>l.user_id===me?.id),a=i.author;return `<article class="ig"><header>${av(a)}<a href="#u-${esc(a.username)}" translate="no"><b>${esc(a.username)}</b></a>${i.author_id===me?.id?`<details><summary>•••</summary>${form('edit',`<input type="hidden" name="id" value="${i.id}">`+input('caption','Caption','text',`value="${esc(i.caption)}"`),'Save')}<button data-a="del" data-id="${i.id}">Delete</button></details>`:''}</header>
+const card=i=>{const liked=i.post_likes.some(l=>l.user_id===me?.id),a=i.author;return `<article class="ig"><header><a href="#u-${esc(a.username)}">${av(a)}</a><a href="#u-${esc(a.username)}" translate="no"><b>${esc(a.username)}</b></a>${i.author_id!==me?.id?`<button class="fl" data-uid="${i.author_id}">Follow</button>`:''}${i.author_id===me?.id?`<details><summary>•••</summary>${form('edit',`<input type="hidden" name="id" value="${i.id}">`+input('caption','Caption','text',`value="${esc(i.caption)}"`),'Save')}<button data-a="del" data-id="${i.id}">Delete</button></details>`:''}</header>
 ${!i.media_url?'':i.type==='photo'?`<img class="media" src="${esc(i.media_url)}" alt="" loading="lazy">`:`<video class="media" src="${esc(i.media_url)}" controls playsinline preload="metadata"></video>`}
 <div class="act"><button data-a="like" data-id="${i.id}" data-on="${liked?1:''}" class="${liked?'liked':''}" aria-label="Like">${liked?'♥':'♡'} ${i.post_likes.length}</button><label for="c${i.id}">💬 ${i.post_comments.length}</label><button data-x="share" data-id="u-${esc(a.username)}" aria-label="Share">➤</button></div>
 <p>${tags(i.caption)}</p>${i.post_comments.slice(-3).map(c=>`<p><b translate="no">${esc(c.who?.username)}</b> ${tags(c.body)}</p>`).join('')}${me?form('comment',`<input type="hidden" name="post_id" value="${i.id}">`+input('body','Add a comment…','text',`required id="c${i.id}"`),'Post'):''}</article>`};
@@ -14,19 +14,16 @@ pages.feed=pages.home=async()=>{const [ppl,all]=await Promise.all([db.from('prof
  return `<div class="col"><div class="stories"><a href="#${me?'create':'signup'}"><span class="ring"><i>＋</i></span>${me?'Create':'Join'}</a>${ok(ppl).map(p=>`<a href="#u-${esc(p.username)}">${av(p)}<span translate="no">${esc(p.username)}</span></a>`).join('')}</div>${list(ok(all),card,'No posts yet.')}</div>`};
 pages.people=async()=>`<h2>Developers</h2>${list(ok(await db.from('profiles').select('*').limit(60)),p=>`<a class="card" href="#u-${esc(p.username)}">${face(p)}<h3 translate="no">${esc(p.full_name)}</h3>@${esc(p.username)}</a>`,'No members yet.')}`;
 const profile=async name=>{const p=ok(await db.from('profiles').select('*').eq('username',name).single()),own=p.id===me?.id;
- const [fans,following,mine]=await Promise.all([db.from('follows').select('follower_id,who:profiles!follower_id(username,full_name,avatar_url)',{count:'exact'}).eq('following_id',p.id).limit(50),db.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',p.id),posts().eq('author_id',p.id)]);
- const on=ok(fans).some(f=>f.follower_id===me?.id),all=ok(mine);
- const pic=(u,cls)=>`<span class="${cls}" translate="no">${u.avatar_url?`<img src="${esc(u.avatar_url)}" alt="">`:esc(u.full_name[0])}</span>`;
- const grid=type=>{const m=all.filter(i=>i.type===type&&i.media_url);return m.length?`<div class="gal">${m.map(i=>type==='photo'?`<img src="${esc(i.media_url)}" alt="${esc(i.caption)}" loading="lazy">`:`<video src="${esc(i.media_url)}" controls preload="metadata"></video>`).join('')}</div>`:'<p class="mut">Nothing here yet.</p>'};
- return `<div class="pro"><div class="cover"></div>${pic(p,'ava')}<h2 translate="no">${esc(p.full_name)}</h2>
- <p class="count"><b>${fans.count||0}</b> followers • <b>${following.count||0}</b> following • <b>${all.length}</b> posts</p>
- <div class="fans">${fans.data.slice(0,8).map(f=>`<a href="#u-${esc(f.who.username)}">${pic(f.who,'mini')}</a>`).join('')}</div>
- <div class="acts">${own?'<button data-tab="edit">✎ Edit profile</button>':`<button data-x="follow" data-id="${p.id}" data-on="${on?1:''}">${on?'✓ Following':'+ Follow'}</button><a class="btn soft" href="#chat-${p.id}">Message</a>`}<button class="soft" data-x="share" data-id="u-${esc(p.username)}" aria-label="Share profile">↗</button></div>
- <div class="tabs">${['posts','about','photos','reels'].map((t,i)=>`<button data-tab="${t}" class="${i?'':'on'}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>
- <div data-pane="posts">${p.bio?`<p>💼 ${esc(p.bio)}</p>`:''}${list(all,card,'No posts yet.')}</div>
- <div data-pane="about" hidden><p translate="no">@${esc(p.username)}</p><p>${esc(p.bio)}</p><p style="white-space:pre-wrap">${esc(p.story)}</p></div>
- <div data-pane="photos" hidden>${grid('photo')}</div><div data-pane="reels" hidden>${grid('short')}</div>
- ${own?`<div data-pane="edit" hidden class="card">${form('me',input('username','Username','text',`required pattern="[a-z0-9_]{3,30}" value="${esc(p.username)}"`)+input('bio','Bio','text',`maxlength="500" value="${esc(p.bio)}"`)+`<textarea name="story" rows="4" placeholder="Your story">${esc(p.story)}</textarea>`+input('photo','Profile photo','file','accept="image/*"'),'Save changes')}</div>`:''}</div>`};
+ const [fans,ing,mine,ppl]=await Promise.all([db.from('follows').select('*',{count:'exact',head:true}).eq('following_id',p.id),db.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',p.id),posts().eq('author_id',p.id),db.from('profiles').select('id,username,full_name,avatar_url').neq('id',p.id).limit(8)]);
+ const all=ok(mine),thumb=i=>i.type==='photo'?`<img src="${esc(i.media_url)}" alt="">`:`<video src="${esc(i.media_url)}#t=0.1" muted preload="metadata" controls></video>`;
+ const grid=a=>a.length?`<div class="gal">${a.map(thumb).join('')}</div>`:'<p class="mut">Nothing here yet.</p>';
+ return `<div class="col pro"><div class="ph"><b translate="no">${esc(p.username)}</b>${own?'<a href="#create" aria-label="New post">＋</a><a href="#settings" aria-label="Settings">☰</a>':''}</div>
+ <div class="top">${av(p)}<div><b translate="no">${esc(p.full_name)}</b><div class="stats"><span><b>${all.length}</b>posts</span><span><b>${fans.count||0}</b>followers</span><span><b>${ing.count||0}</b>following</span></div></div></div>
+ <p style="white-space:pre-wrap">${tags([p.bio,p.story].filter(Boolean).join('\n'))}</p>
+ <div class="acts">${own?'<a class="btn soft" href="#edit">Edit profile</a>':`<button class="fl" data-uid="${p.id}">Follow</button><a class="btn soft" href="#chat-${p.id}">Message</a>`}<button class="soft" data-x="share" data-id="u-${esc(p.username)}">Share profile</button></div>
+ <h3>Discover people</h3><div class="disc">${ok(ppl).filter(u=>u.id!==me?.id).map(u=>`<div class="card"><a href="#u-${esc(u.username)}">${av(u)}<b translate="no">${esc(u.username)}</b></a><button class="fl" data-uid="${u.id}">Follow</button></div>`).join('')}</div>
+ <div class="tabs"><button data-tab="grid" class="on" aria-label="Posts">▦</button><button data-tab="reels" aria-label="Reels">▶</button><button data-tab="list" aria-label="Feed">☰</button></div>
+ <div data-pane="grid">${grid(all.filter(i=>i.media_url))}</div><div data-pane="reels" hidden>${grid(all.filter(i=>i.type==='short'))}</div><div data-pane="list" hidden>${list(all,card,'No posts yet.')}</div></div>`};
 const eventCard=s=>`<a class="card ev" href="#s-${s.id}"><div class="ban"><span><b>${new Date(s.starts_at).getDate()}</b>${new Date(s.starts_at).toLocaleString('en',{month:'short'})}</span><em>${+s.price_etb?s.price_etb+' ETB':'Free'}</em></div><h3>${esc(s.title)}</h3><p>${av(s.host)} <span translate="no">${esc(s.host.full_name)}</span></p><small>🕒 ${when(s.starts_at)} · ${s.capacity} seats</small></a>`;
 const events=kind=>async()=>{const m=kind==='mentorship';return `<div class="intro"><h2>${m?'Learn from builders':'Science exhibitions'}</h2><p>${m?'Book a live session with an Ethiopian developer.':'See new creations live, and show yours.'}</p></div>${list(ok(await db.from('mentorship_sessions').select('*,host:profiles!mentor_id(full_name,avatar_url)').eq('kind',kind).eq('status','scheduled').gt('ends_at',new Date().toISOString()).order('starts_at')),eventCard,'Nothing scheduled yet. Be the first host.')}<br>${me?`<details class="card"><summary>＋ Host your own</summary>${form('host',`<input type="hidden" name="kind" value="${kind}">`+input('title','Title')+input('starts','Starts','datetime-local')+input('capacity','Seats','number','required min="1"')+input('price','Price in ETB','number',m?'required min="1"':'required min="0"')+input('url','Meeting link (https://)','url','required pattern="https://.*"'),'Publish event')}</details>`:'<a href="#login">Log in to host</a>'}`};
 pages.mentorship=events('mentorship');pages.exhibitions=events('exhibition');
@@ -74,7 +71,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .ava img,.mini img{width:100%;height:100%;object-fit:cover;border-radius:0}
 .count{color:var(--mut)}.count b{color:#fff}
 .fans{display:flex;padding-left:10px}.mini{width:40px;height:40px;margin-left:-10px;border-width:2px;color:#fff}
-.acts{display:flex;gap:10px;margin:16px 0}.acts>*{flex:1;border-radius:12px;text-align:center}.acts>:last-child:not(:first-child){flex:0 0 56px}
+.acts{display:flex;gap:10px;margin:16px 0}.acts>*{flex:1;border-radius:12px;text-align:center}
 .soft,a.btn.soft{background:rgba(255,255,255,.12);box-shadow:none;color:#fff}
 .tabs{display:flex;gap:6px;border-block:1px solid var(--line);padding:8px 0;margin-bottom:14px}
 .tabs button{background:none;box-shadow:none;color:var(--mut);padding:8px 16px}.tabs button.on{background:rgba(122,107,255,.25);color:#fff}
@@ -130,3 +127,32 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 document.body.insertAdjacentHTML('beforeend','<div id="splash" translate="no"><i></i><b></b></div>');
 $('#splash i').style.backgroundImage=`url(${$('link[rel=icon]').href})`;
 setTimeout(()=>{$('#splash').style.opacity=0;setTimeout(()=>$('#splash').remove(),500)},1500);
+const mine=async()=>ok(await db.from('profiles').select('*').eq('id',me.id).single());
+const field=(label,html)=>`<label class="fd"><small>${label}</small>${html}</label>`;
+pages.edit=async()=>{if(need())return;const p=await mine();return `<div class="col"><h2><a href="#me">←</a> Edit profile</h2>${form('me',`<div class="pick">${av(p)}<label>Edit picture<input type="file" name="photo" accept="image/*" hidden></label></div>`+field('Name',`<input name="full_name" required value="${esc(p.full_name)}">`)+field('Username',`<input name="username" required pattern="[a-z0-9_]{3,30}" value="${esc(p.username)}">`)+field('Bio',`<input name="bio" maxlength="500" value="${esc(p.bio)}">`)+field('Story',`<textarea name="story" rows="4">${esc(p.story)}</textarea>`),'Save')}</div>`};
+pages.settings=async()=>{if(need())return;const p=await mine(),row=(h,i,t)=>`<a class="set" href="#${h}"><span>${i} ${t}</span>›</a>`,sw=(k,t)=>`<label class="set"><span>${t}</span><input type="checkbox" data-set="${k}" ${p[k]?'checked':''}></label>`;
+ return `<div class="col"><h2><a href="#me">←</a> Settings and privacy</h2>${row('edit','👤','Edit profile')}${row('dashboard','📊','My activity and payments')}${row('chat','✉','Messages')}<h3>Privacy</h3>${sw('is_private','🔒 Only followers see my posts')}${sw('dm_followed_only','💬 Only people I follow can message me')}<h3>Account</h3>${form('pass',input('password','New password (8+ characters)','password','required minlength="8"'),'Change password')}<br>${row('support','❓','Help and support')}<button class="set" data-a="out">Log out</button></div>`};
+submit.me=async v=>{const d={full_name:v.full_name,username:v.username,bio:v.bio,story:v.story};if(v.photo.size)d.avatar_url=db.storage.from('media').getPublicUrl(await upload('media',v.photo)).data.publicUrl;ok(await db.from('profiles').update(d).eq('id',me.id));toast('Saved');location.hash='u-'+v.username};
+submit.pass=async v=>{ok(await db.auth.updateUser({password:v.password}));toast('Password changed');render()};
+let quiet=true;
+const paint=(uid,on)=>document.querySelectorAll(`.fl[data-uid="${uid}"]`).forEach(b=>{b.dataset.on=on?1:'';b.textContent=on?'Following':'Follow'});
+const decorate=async()=>{app.querySelectorAll('.ig video,.reels video').forEach(v=>{if(v.dataset.s)return;v.dataset.s=1;v.controls=false;v.loop=v.playsInline=true;v.muted=quiet;const w=document.createElement('div');w.className='vw';v.before(w);w.append(v);w.insertAdjacentHTML('beforeend',`<button class="snd" aria-label="Sound">${quiet?'🔇':'🔊'}</button>`);seen.observe(v)});
+ if(!me||!app.querySelector('.fl'))return;const {data}=await db.from('follows').select('following_id').eq('follower_id',me.id);data?.forEach(f=>paint(f.following_id,true))};
+new MutationObserver(decorate).observe(app,{childList:true});
+document.addEventListener('click',async e=>{const t=e.target;
+ if(t.closest('.snd')||t.matches('.ig video,.reels video')){quiet=!quiet;app.querySelectorAll('video[data-s]').forEach(v=>v.muted=quiet);app.querySelectorAll('.snd').forEach(b=>b.textContent=quiet?'🔇':'🔊');return}
+ if(t.matches('img.media')){location.hash=t.closest('article').querySelector('a[href^="#u-"]').hash;return}
+ const b=t.closest('.fl');if(!b||need())return;const on=!!b.dataset.on,id=b.dataset.uid;b.disabled=true;
+ const{error}=on?await db.from('follows').delete().match({follower_id:me.id,following_id:id}):await db.from('follows').insert({follower_id:me.id,following_id:id});b.disabled=false;error?toast(error.message):paint(id,!on)});
+document.addEventListener('change',async e=>{const k=e.target.dataset.set;if(k){const{error}=await db.from('profiles').update({[k]:e.target.checked}).eq('id',me.id);toast(error?error.message:'Saved')}if(e.target.name==='photo'&&e.target.files[0]){const i=$('.pick .ring');if(i)i.innerHTML=`<img src="${URL.createObjectURL(e.target.files[0])}" alt="">`}});
+document.head.insertAdjacentHTML('beforeend',`<style>
+.ph{display:flex;gap:18px;font-size:1.3rem;padding-bottom:12px}.ph b{margin-right:auto}
+.top{display:flex;gap:18px;align-items:center}.top .ring{width:92px;height:92px}.top>div{flex:1}.pro .stats{border:0;margin:6px 0;padding:0;text-align:left}
+.disc{display:flex;gap:10px;overflow-x:auto;padding-bottom:12px}.disc .card{flex:0 0 140px;text-align:center;padding:14px}.disc a{display:grid;justify-items:center;gap:6px;margin-bottom:8px;color:var(--ink);overflow:hidden}.disc .ring{width:70px;height:70px}
+.tabs button{flex:1;font-size:1.2rem}.fl[data-on="1"]{background:rgba(255,255,255,.12);box-shadow:none}
+.ig header .fl{margin-left:auto;background:none;border:1px solid var(--line);box-shadow:none;padding:5px 16px;border-radius:10px}.ig header .fl+details{margin-left:0}
+.vw{position:relative;padding:0!important}.reels .vw{height:100%}.vw .snd{position:absolute;right:12px;bottom:12px;background:rgba(0,0,0,.6);box-shadow:none;padding:6px 10px;z-index:1}.reels .snd{top:12px;bottom:auto}
+.pick{display:grid;justify-items:center;gap:10px;margin-bottom:16px}.pick .ring{width:110px;height:110px}.pick label{color:var(--pri);font-weight:600;cursor:pointer}
+.fd{display:block;border:1px solid var(--line);border-radius:14px;padding:8px 14px;margin-bottom:12px}.fd small{display:block}.fd input,.fd textarea{border:0;background:none;padding:4px 0;margin:0}
+.set{display:flex;width:100%;justify-content:space-between;align-items:center;background:rgba(255,255,255,.08);box-shadow:none;border-radius:16px;padding:16px;margin-bottom:8px;color:var(--ink)}.set input{width:22px;height:22px;accent-color:#4b3bff}
+</style>`);
