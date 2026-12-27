@@ -1,0 +1,105 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kodra | Ethiopian creators</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f8fc;--card:#fff;--ink:#17163a;--mut:#5d5c7a;--line:#dfe2ef;--pri:#3d30c9;--sun:#ffc233;--leaf:#0d8a63}
+@media(prefers-color-scheme:dark){:root{--bg:#100f26;--card:#1a1938;--ink:#eeedfb;--mut:#a9a8c8;--line:#302e5a;--pri:#8d82ff;--leaf:#43cc9d;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif}
+h1,h2,h3{font-family:'Bricolage Grotesque',sans-serif;line-height:1.1;margin:0 0 .5em}h1{font-size:clamp(2.3rem,7vw,4.6rem);font-weight:800}
+a{color:var(--pri);text-decoration:none}
+nav{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:14px 5%;background:var(--card);position:sticky;top:0;z-index:2}
+nav b{font:800 1.4rem 'Bricolage Grotesque';margin-right:auto}
+.weave{height:10px;background:repeating-linear-gradient(90deg,var(--pri) 0 24px,var(--sun) 24px 36px,var(--leaf) 36px 48px,var(--sun) 48px 60px)}
+main{max-width:1080px;margin:auto;padding:36px 20px;min-height:70vh}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.narrow{max-width:420px;margin:auto}p.mut,small{color:var(--mut)}
+input,textarea,select,button{font:inherit;color:inherit;padding:11px 13px;border-radius:9px;border:1px solid var(--line);background:var(--card)}
+form input,form textarea{width:100%;margin-bottom:10px}
+button,.btn{background:var(--pri);color:#fff;border:0;border-radius:9px;padding:11px 18px;font-weight:600;cursor:pointer;display:inline-block}
+.sun{background:var(--sun);color:#17163a}
+:focus-visible{outline:3px solid var(--sun)}
+img,video{width:100%;border-radius:10px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:9px;display:none;z-index:3}
+.goog-te-banner-frame,.skiptranslate iframe{display:none!important}body{top:0!important}
+</style></head><body>
+<nav><b translate="no">Kodra</b><a href="#home">Home</a><a href="#feed">Community</a><a href="#exhibitions">Exhibitions</a><a href="#mentorship">Mentorship</a><a href="#assistant">Assistant</a><a href="#support">Support</a><span id="account"></span>
+<select id="lang" aria-label="Language" translate="no"></select></nav><div class="weave"></div>
+<main id="app">Loading…</main><div id="toast" role="status"></div><div id="gt" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+<script>
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',4000)};
+const ok=r=>{if(r.error)throw r.error;return r.data};
+let db,cfg,me;
+const LANGS={en:'English',am:'አማርኛ',om:'Oromoo',ti:'ትግርኛ',so:'Soomaali',aa:'Qafar',ar:'العربية',fr:'Français',es:'Español',sw:'Kiswahili',de:'Deutsch','zh-CN':'中文'};
+const cur=(document.cookie.match(/googtrans=\/en\/([\w-]+)/)||[])[1]||'en';
+$('#lang').innerHTML=Object.entries(LANGS).map(([k,v])=>`<option value="${k}" ${k===cur?'selected':''}>${v}</option>`).join('');
+$('#lang').onchange=e=>{document.cookie=e.target.value==='en'?'googtrans=;path=/;max-age=0':`googtrans=/en/${e.target.value};path=/`;location.reload()};
+function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:'en',autoDisplay:false},'gt')}
+const need=()=>{if(!me){location.hash='login';return true}};
+const form=(id,fields,label)=>`<form data-f="${id}">${fields}<button>${label}</button></form>`;
+const input=(n,p,t='text',x='required')=>`<input name="${n}" type="${t}" placeholder="${p}" aria-label="${p}" ${x}>`;
+const area=(n,p)=>`<textarea name="${n}" rows="4" placeholder="${p}" aria-label="${p}" required></textarea>`;
+const list=(a,fn,empty)=>a.length?`<div class="grid">${a.map(fn).join('')}</div>`:`<p class="mut">${empty}</p>`;
+const when=d=>new Date(d).toLocaleString();
+
+const pages={
+home:()=>`<h1>Show what you build. Learn from those ahead.</h1><p class="mut">A home for Ethiopian creators to share work, sell projects and book mentors.</p><p><a class="btn sun" href="#${me?'dashboard':'signup'}">${me?'Open dashboard':'Create your account'}</a></p>
+<div class="grid"><a class="card" href="#feed"><h3>Community</h3>Post photos and short videos.</a><a class="card" href="#exhibitions"><h3>Exhibitions</h3>Offer your project and unlock others.</a><a class="card" href="#mentorship"><h3>Mentorship</h3>Book a seat in a paid session.</a></div>`,
+signup:()=>`<div class="card narrow"><h2>Create your account</h2>${form('signup',input('full_name','Full name')+input('username','Username (a-z, 0-9, _)','text','required pattern="[a-z0-9_]{3,30}"')+input('email','Email','email')+input('password','Password (8+ characters)','password','required minlength="8"'),'Sign up')}<p>Have an account? <a href="#login">Log in</a></p></div>`,
+login:()=>`<div class="card narrow"><h2>Welcome back</h2>${form('login',input('email','Email','email')+input('password','Password','password'),'Log in')}<p>New here? <a href="#signup">Sign up</a></p></div>`,
+dashboard:async()=>{if(need())return;
+ const [p,b,x,pay]=await Promise.all([db.from('profiles').select('*').eq('id',me.id).single(),db.from('bookings').select('*,mentorship_sessions(title,starts_at)'),db.from('exhibitions').select('*').eq('owner_id',me.id),db.from('payments').select('*').order('created_at',{ascending:false})]).then(r=>r.map(ok));
+ return `<h2>Hello, <span translate="no">${esc(p.full_name)}</span></h2><p class="mut">${p.follower_count} followers</p>
+ <h3>My bookings</h3>${list(b,i=>`<div class="card"><b>${esc(i.mentorship_sessions?.title)}</b><br>${when(i.mentorship_sessions?.starts_at)}<br><small>${esc(i.status)}</small></div>`,'No bookings yet.')}
+ <h3>My exhibitions</h3>${list(x,i=>`<div class="card"><b>${esc(i.title)}</b><br><small>${esc(i.status)}</small><br><button data-a="source" data-id="${i.id}">Download</button></div>`,'Nothing submitted yet.')}
+ <h3>Payments</h3>${list(pay,i=>`<div class="card">${i.amount} ETB<br><small>${esc(i.status)}</small>${i.status==='paid'&&i.exhibition_id?`<br><button data-a="source" data-id="${i.exhibition_id}">Download</button>`:''}</div>`,'No payments yet.')}
+ <div class="card"><h3>Edit profile</h3>${form('profile',input('full_name','Full name','text',`required value="${esc(p.full_name)}"`)+input('bio','Short bio','text',`maxlength="500" value="${esc(p.bio)}"`),'Save profile')}</div>`},
+feed:async()=>{const d=ok(await db.from('posts').select('*,author:profiles!author_id(username),post_likes(user_id)').order('created_at',{ascending:false}).limit(30));
+ return `<h2>Community</h2>${me?`<div class="card">${form('post',input('caption','Say something about it')+input('file','Photo or video','file','required accept="image/*,video/*"'),'Publish')}</div><br>`:'<p><a href="#login">Log in</a> to post and like.</p>'}
+ ${list(d,i=>`<div class="card"><b translate="no">@${esc(i.author?.username)}</b>${i.type==='photo'?`<img src="${esc(i.media_url)}" alt="">`:`<video src="${esc(i.media_url)}" controls></video>`}<p>${esc(i.caption)}</p><button data-a="like" data-id="${i.id}" data-on="${i.post_likes.some(l=>l.user_id===me?.id)?1:''}">${i.post_likes.some(l=>l.user_id===me?.id)?'♥':'♡'} ${i.post_likes.length}</button>${i.author_id===me?.id?` <button data-a="del" data-id="${i.id}">Delete</button>`:''}</div>`,'No posts yet. Share the first one.')}`},
+exhibitions:async()=>{const d=ok(await db.from('exhibitions').select('*').eq('status','approved'));
+ return `<h2>Exhibitions</h2>${list(d,i=>`<div class="card"><h3>${esc(i.title)}</h3><p>${esc(i.summary)}</p><button class="sun" data-a="buy" data-id="${i.id}">Unlock for ${i.price_etb} ETB</button></div>`,'No approved projects yet.')}<br><div class="card"><h3>Submit your project</h3>${form('exhibit',input('title','Title')+area('summary','Public summary')+input('price','Price in ETB','number','required min="1"')+input('file','Project file (.zip)','file','required accept=".zip"'),'Submit for review')}</div>`},
+mentorship:async()=>{const d=ok(await db.from('mentorship_sessions').select('*,mentor:profiles!mentor_id(full_name)').eq('status','scheduled').gt('starts_at',new Date().toISOString()).order('starts_at'));
+ return `<h2>Mentorship</h2>${list(d,i=>`<div class="card"><h3>${esc(i.title)}</h3><p>${esc(i.mentor?.full_name)}<br>${when(i.starts_at)}<br>${i.capacity} seats</p><button class="sun" data-a="book" data-id="${i.id}">Book for ${i.price_etb} ETB</button></div>`,'No upcoming sessions yet.')}<br><div class="card"><h3>Become a mentor</h3>${form('mentor',input('email','Email','email')+input('portfolio_url','Portfolio link','url'),'Apply')}</div>`},
+assistant:()=>need()?'':`<h2>Assistant</h2><div class="card">${form('ai',area('message','Ask about your project, code or career'),'Ask')}<div id="answer" style="white-space:pre-wrap"></div></div>`,
+support:()=>`<div class="card narrow"><h2>Contact support</h2>${form('support',input('name','Name','text','required minlength="2"')+input('email','Email','email')+area('message','How can we help? (8+ characters)'),'Send message')}</div>`};
+
+async function render(){const k=location.hash.slice(1);
+ $('#account').innerHTML=me?'<a href="#dashboard">Dashboard</a> <button data-a="out">Log out</button>':'<a class="btn" href="#login">Log in</a>';
+ try{const h=await (pages[k]||pages.home)();if(location.hash.slice(1)===k&&h!==undefined)app.innerHTML=h}catch(e){app.innerHTML=`<p>This page could not load. Please refresh.</p>`;console.error(e)}}
+
+async function call(path,body){const s=ok(await db.auth.getSession()).session;
+ const r=await fetch(`${cfg.url}/functions/v1/api${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${s.access_token}`,apikey:cfg.key,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+ const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+async function upload(bucket,f){const path=`${me.id}/${crypto.randomUUID()}.${f.name.split('.').pop()}`;ok(await db.storage.from(bucket).upload(path,f));return path}
+
+const submit={
+signup:async v=>{const d=ok(await db.auth.signUp({email:v.email,password:v.password,options:{data:{full_name:v.full_name,username:v.username},emailRedirectTo:location.origin}}));if(d.session)location.hash='dashboard';else toast('Check your email to confirm your account.')},
+login:async v=>{ok(await db.auth.signInWithPassword(v));location.hash='dashboard'},
+profile:async v=>{ok(await db.from('profiles').update(v).eq('id',me.id));toast('Profile saved')},
+post:async v=>{const path=await upload('media',v.file);ok(await db.from('posts').insert({author_id:me.id,caption:v.caption,type:v.file.type.startsWith('image')?'photo':'short',media_url:db.storage.from('media').getPublicUrl(path).data.publicUrl}));toast('Published')},
+exhibit:async v=>{if(need())return;const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await v.file.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('');
+ const path=await upload('sources',v.file);const x=ok(await db.from('exhibitions').insert({owner_id:me.id,title:v.title,summary:v.summary,price_etb:v.price}).select().single());
+ ok(await db.from('exhibition_sources').insert({exhibition_id:x.id,storage_path:path,sha256:hash}));toast('Submitted for review')},
+mentor:async v=>{ok(await db.from('mentor_applications').insert(v));toast('Application sent')},
+support:async v=>{ok(await db.from('support_messages').insert(v));toast('Message sent')},
+ai:async v=>{const s=ok(await db.auth.getSession()).session;$('#answer').textContent='Thinking…';
+ const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${s.access_token}`},body:JSON.stringify(v)});const d=await r.json();$('#answer').textContent=d.text||d.error}};
+
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,id=f.dataset.f,btn=f.querySelector('button');btn.disabled=true;
+ try{await submit[id](Object.fromEntries(new FormData(f)));if(['post','profile','exhibit'].includes(id))await render();else if(['mentor','support','ai'].includes(id))f.reset()}catch(x){toast(x.message)}btn.disabled=false});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,id,on}=b.dataset;
+ if(a!=='out'&&need())return;b.disabled=true;
+ try{if(a==='out'){await db.auth.signOut();location.hash='home'}
+ if(a==='like'){ok(on?await db.from('post_likes').delete().match({post_id:id,user_id:me.id}):await db.from('post_likes').insert({post_id:id,user_id:me.id}));await render()}
+ if(a==='del'){ok(await db.from('posts').delete().eq('id',id));await render()}
+ if(a==='buy'||a==='book')location.href=(await call('/pay/init',a==='buy'?{exhibition_id:id}:{session_id:id})).checkout_url;
+ if(a==='source')location.href=(await call('/source/'+id)).url}catch(x){toast(x.message)}b.disabled=false});
+
+(async()=>{try{cfg=await (await fetch('/api/config')).json();db=supabase.createClient(cfg.url,cfg.key);me=ok(await db.auth.getSession()).session?.user;
+ db.auth.onAuthStateChange((_,s)=>{const u=s?.user;if(u?.id!==me?.id){me=u;setTimeout(render)}});
+ if(new URLSearchParams(location.search).has('tx_ref')){history.replaceState(null,'','/#dashboard');toast('Payment received. It shows as paid once confirmed.')}
+ addEventListener('hashchange',render);render()}catch(e){app.textContent='Kodra is temporarily unavailable. Please try again soon.'}})();
+</script><script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script></body></html>
