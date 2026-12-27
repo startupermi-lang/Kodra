@@ -111,8 +111,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  if(a==='buy'||a==='book')location.href=(await call('/pay/init',a==='buy'?{exhibition_id:id}:{session_id:id})).checkout_url;
  if(a==='source')location.href=(await call('/source/'+id)).url}catch(x){toast(x.message)}b.disabled=false});
 
-(async()=>{try{cfg=await (await fetch('/api/config')).json();db=supabase.createClient(cfg.url,cfg.key);me=ok(await db.auth.getSession()).session?.user;
+const lib=src=>new Promise((ok,no)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=no;document.head.append(t)});
+const getCfg=async()=>{for(let i=0;;i++)try{const r=await fetch('/api/config',{cache:'no-store'});if(!r.ok)throw Error('config '+r.status);return await r.json()}catch(e){if(i>1)throw e;await new Promise(r=>setTimeout(r,1500))}};
+(async()=>{try{for(const u of ['https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js','https://cdnjs.cloudflare.com/ajax/libs/supabase-js/2.45.4/umd/supabase.min.js'])if(!window.supabase)await lib(u).catch(()=>{});
+if(!window.supabase)throw Error('library blocked on this network');cfg=await getCfg();db=supabase.createClient(cfg.url,cfg.key);me=ok(await db.auth.getSession()).session?.user;
  db.auth.onAuthStateChange((_,s)=>{const u=s?.user;if(u?.id!==me?.id){me=u;setTimeout(render)}});
  if(new URLSearchParams(location.search).has('tx_ref')){history.replaceState(null,'','/#dashboard');toast('Payment received. It shows as paid once confirmed.')}
- addEventListener('hashchange',render);render()}catch(e){app.textContent='Kodra is temporarily unavailable. Please try again soon.'}})();
+ addEventListener('hashchange',render);render()}catch(e){console.error(e);app.innerHTML=`<p>Kodra could not start on this phone.</p><p><small translate="no">${esc(e.name)}: ${esc(e.message)}</small></p><button onclick="location.reload()">Try again</button>`}})();
 </script><script src="plus.js"></script><script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script></body></html>
