@@ -17,8 +17,8 @@ const profile=async name=>{const p=ok(await db.from('profiles').select('*').eq('
  const [fans,ing,mine,ppl]=await Promise.all([db.from('follows').select('*',{count:'exact',head:true}).eq('following_id',p.id),db.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',p.id),posts().eq('author_id',p.id),db.from('profiles').select('id,username,full_name,avatar_url').neq('id',p.id).limit(8)]);
  const all=ok(mine),thumb=i=>i.type==='photo'?`<img src="${esc(i.media_url)}" alt="">`:`<video src="${esc(i.media_url)}#t=0.1" muted preload="metadata" controls></video>`;
  const grid=a=>a.length?`<div class="gal">${a.map(thumb).join('')}</div>`:'<p class="mut">Nothing here yet.</p>';
- return `<div class="col pro"><div class="ph"><b translate="no">${esc(p.username)}</b>${own?'<a href="#create" aria-label="New post">＋</a><a href="#settings" aria-label="Settings">☰</a>':''}</div>
- <div class="top">${av(p)}<div><b translate="no">${esc(p.full_name)}</b><div class="stats"><span><b>${all.length}</b>posts</span><span><b>${fans.count||0}</b>followers</span><span><b>${ing.count||0}</b>following</span></div></div></div>
+ return `<div class="col pro"><div class="ph"><b translate="no">${esc(p.full_name)}</b>${own?'<a href="#create" aria-label="New post">＋</a><a href="#settings" aria-label="Settings">☰</a>':''}</div>
+ <div class="top">${av(p)}<div><b translate="no">@${esc(p.username)}</b><div class="stats"><span><b>${all.length}</b>posts</span><span><b>${fans.count||0}</b>followers</span><span><b>${ing.count||0}</b>following</span></div></div></div>
  <p style="white-space:pre-wrap">${tags([p.bio,p.story].filter(Boolean).join('\n'))}</p>
  <div class="acts">${own?'<a class="btn soft" href="#edit">Edit profile</a>':`<button class="fl" data-uid="${p.id}">Follow</button><a class="btn soft" href="#chat-${p.id}">Message</a>`}<button class="soft" data-x="share" data-id="u-${esc(p.username)}">Share profile</button></div>
  <h3>Discover people</h3><div class="disc">${ok(ppl).filter(u=>u.id!==me?.id).map(u=>`<div class="card"><a href="#u-${esc(u.username)}">${av(u)}<b translate="no">${esc(u.username)}</b></a><button class="fl" data-uid="${u.id}">Follow</button></div>`).join('')}</div>
@@ -126,7 +126,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 </style>`);
 document.body.insertAdjacentHTML('beforeend','<div id="splash" translate="no"><i></i><b></b></div>');
 $('#splash i').style.backgroundImage=`url(${$('link[rel=icon]').href})`;
-setTimeout(()=>{$('#splash').style.opacity=0;setTimeout(()=>$('#splash').remove(),500)},1500);
+setTimeout(()=>{$('#splash').style.opacity=0;setTimeout(()=>$('#splash').remove(),500)},3200);
 const mine=async()=>ok(await db.from('profiles').select('*').eq('id',me.id).single());
 const field=(label,html)=>`<label class="fd"><small>${label}</small>${html}</label>`;
 pages.edit=async()=>{if(need())return;const p=await mine();return `<div class="col"><h2><a href="#me">←</a> Edit profile</h2>${form('me',`<div class="pick">${av(p)}<label>Edit picture<input type="file" name="photo" accept="image/*" hidden></label></div>`+field('Name',`<input name="full_name" required value="${esc(p.full_name)}">`)+field('Username',`<input name="username" required pattern="[a-z0-9_]{3,30}" value="${esc(p.username)}">`)+field('Bio',`<input name="bio" maxlength="500" value="${esc(p.bio)}">`)+field('Story',`<textarea name="story" rows="4">${esc(p.story)}</textarea>`),'Save')}</div>`};
@@ -156,3 +156,13 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .fd{display:block;border:1px solid var(--line);border-radius:14px;padding:8px 14px;margin-bottom:12px}.fd small{display:block}.fd input,.fd textarea{border:0;background:none;padding:4px 0;margin:0}
 .set{display:flex;width:100%;justify-content:space-between;align-items:center;background:rgba(255,255,255,.08);box-shadow:none;border-radius:16px;padding:16px;margin-bottom:8px;color:var(--ink)}.set input{width:22px;height:22px;accent-color:#4b3bff}
 </style>`);
+document.head.insertAdjacentHTML('beforeend',`<style>
+.ring{display:inline-block!important;aspect-ratio:1;overflow:hidden;box-sizing:border-box}
+.ring>*{display:grid;width:100%;height:100%!important;min-height:0;object-fit:cover!important;border-radius:50%!important}
+.top .ring{flex:0 0 92px;width:92px;height:92px}
+.pro .stats{display:flex!important;gap:20px;flex-wrap:wrap}.pro .stats span{display:grid;text-align:center;font-size:.85rem}
+.ph b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#splash{align-content:center}#splash strong{font:400 2rem Michroma,sans-serif;color:#fff;animation:rise .8s both}
+#splash p{margin:0;min-height:1.6em;color:#cfc6ff;text-align:center;padding:0 20px}#splash p span{display:inline-block;opacity:0;margin:0 .18em;animation:rise .5s forwards}
+</style>`);
+$('#splash i')?.insertAdjacentHTML('afterend',`<strong>Kodra</strong><p>${'Dream big. Build boldly. Shine together.'.split(' ').map((w,i)=>`<span style="animation-delay:${.5+i*.28}s">${w}</span>`).join('')}</p>`);
