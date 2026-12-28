@@ -11,8 +11,9 @@ ${!i.media_url?'':i.type==='photo'?`<img class="media" src="${esc(i.media_url)}"
 <div class="act"><button data-a="like" data-id="${i.id}" data-on="${liked?1:''}" class="${liked?'liked':''}" aria-label="Like">${liked?'♥':'♡'} ${i.post_likes.length}</button><label for="c${i.id}">💬 ${i.post_comments.length}</label><button data-x="share" data-id="u-${esc(a.username)}" aria-label="Share">➤</button></div>
 <p>${tags(i.caption)}</p>${i.post_comments.slice(-3).map(c=>`<p><b translate="no">${esc(c.who?.username)}</b> ${tags(c.body)}</p>`).join('')}${me?form('comment',`<input type="hidden" name="post_id" value="${i.id}">`+input('body','Add a comment…','text',`required id="c${i.id}"`),'Post'):''}</article>`};
 const posts=()=>db.from('posts').select('*,author:profiles!author_id(username,full_name,avatar_url),post_likes(user_id),post_comments(body,who:profiles(username))').order('created_at',{ascending:false}).limit(30);
-pages.feed=pages.home=async()=>{const [ppl,all]=await Promise.all([db.from('profiles').select('username,full_name,avatar_url').limit(15),posts()]);
- return `<div class="col"><div class="stories"><a href="#${me?'create':'signup'}"><span class="ring"><i>＋</i></span>${me?'Create':'Join'}</a>${ok(ppl).map(p=>`<a href="#u-${esc(p.username)}">${av(p)}<span translate="no">${esc(p.username)}</span></a>`).join('')}</div>${list(ok(all),card,'No posts yet.')}</div>`};
+pages.feed=pages.home=async()=>{const [ppl,all]=await Promise.all([db.from('profiles').select('id,username,full_name,avatar_url').limit(50),posts()]);
+ const my=me?ok(await db.from('profiles').select('username,full_name,avatar_url').eq('id',me.id).single()):null;
+ return `<div class="col"><div class="stories"><a class="you" href="#${me?'create':'signup'}">${av(ok(ppl).find(p=>p.id===me?.id)||{full_name:'+'})}<b>＋</b><span>${me?'Your post':'Join'}</span></a>${ok(ppl).filter(p=>p.id!==me?.id).map(p=>`<a href="#u-${esc(p.username)}">${av(p)}<span translate="no">${esc(p.username)}</span></a>`).join('')}</div>${list(ok(all),card,'No posts yet.')}</div>`};
 pages.people=async()=>`<h2>Developers</h2>${list(ok(await db.from('profiles').select('*').limit(60)),p=>`<a class="card" href="#u-${esc(p.username)}">${face(p)}<h3 translate="no">${esc(p.full_name)}</h3>@${esc(p.username)}</a>`,'No members yet.')}`;
 const profile=async name=>{const p=ok(await db.from('profiles').select('*').eq('username',name).single()),own=p.id===me?.id;
  const [fans,ing,mine,ppl]=await Promise.all([db.from('follows').select('*',{count:'exact',head:true}).eq('following_id',p.id),db.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',p.id),posts().eq('author_id',p.id),db.from('profiles').select('id,username,full_name,avatar_url').neq('id',p.id).limit(8)]);
@@ -296,4 +297,62 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .chips{display:flex;gap:8px;overflow-x:auto;padding:14px 0}.chips button{background:none;box-shadow:none;border:1px solid #d946ef;white-space:nowrap}.chips .on{background:#d946ef}
 .xc{position:relative;color:#fff;background:#160a33;border-radius:22px;overflow:hidden;border:1px solid rgba(217,70,239,.4);animation:rise .6s both}.xc[hidden]{display:none}.xc img{height:170px;object-fit:cover;border-radius:0}.xc em{position:absolute;top:12px;right:12px;background:#d946ef;border-radius:99px;padding:4px 14px;font-style:normal}.xc div{padding:14px}
 .rules{margin:18px 0}.make summary{cursor:pointer;font-weight:600}.agree{display:flex;gap:8px;margin-bottom:10px;font-size:.85rem}.agree input{width:auto;margin:0}.ev1 .card{margin-top:14px}
+</style>`);
+document.head.insertAdjacentHTML('beforeend',`<style>
+.stories{display:flex!important;gap:12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:2px 0 14px}.stories::-webkit-scrollbar{display:none}
+.stories a{flex:0 0 82px;width:82px;max-width:none!important;display:flex!important;flex-direction:column;align-items:center;gap:6px;position:relative;overflow:visible!important;font-size:.75rem}
+.stories .ring{flex:0 0 76px;width:76px!important;height:76px!important;padding:3px;background:linear-gradient(45deg,#ffc400,#ff2d75,#c400d6)}
+.stories .ring>*{border:3px solid #07082a;box-sizing:border-box}
+.stories a>span:last-child{display:block;width:100%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stories .mine-story .ring{background:var(--line)}.mine-story b{position:absolute;top:52px;right:2px;width:24px;height:24px;border-radius:50%;background:#fff;color:#06071e;display:grid;place-items:center;border:2px solid #07082a;font-size:1.1rem;line-height:1}
+</style>`);
+document.head.insertAdjacentHTML('beforeend',`<style>@keyframes word{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}#splash p span{animation-name:word!important}</style>`);
+
+$('#bar').innerHTML=[['home','⌂','Home'],['reels','▶','Reels'],['create','⊕','Upload'],['search','⌕','Search'],['me','☺','Profile']].map(([h,i,t])=>`<a href="#${h}"><b translate="no">${i}</b>${t}</a>`).join('');
+$('#splash p')?.replaceChildren(...'Your skill can change Ethiopia.'.split(' ').map((w,i)=>{const e=document.createElement('span');e.textContent=w;e.style.animationDelay=`${.3+i*.2}s`;return e}));
+$('#splash p')?.insertAdjacentHTML('afterend','<small class="sl">Start small. Build daily. Shine.</small>');
+document.head.insertAdjacentHTML('beforeend',`<style>
+.stories{gap:12px!important;padding:2px 0 14px!important;scrollbar-width:none;border-bottom:1px solid var(--line);margin-bottom:6px}.stories::-webkit-scrollbar{display:none}
+.stories a{position:relative;flex:0 0 78px!important;width:78px;max-width:none!important;overflow:visible!important;display:flex!important;flex-direction:column;align-items:center;gap:6px}
+.stories .ring{flex:none;width:74px!important;height:74px!important;padding:3px!important;background:linear-gradient(45deg,#ffc233,#ff2d87,#a23bff)!important}
+.stories .ring>*{border:3px solid #07082a;box-sizing:border-box}
+.stories a>span:last-child{width:100%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stories .you .ring{background:var(--line)!important}.stories .you>b{position:absolute;right:2px;top:50px;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:#fff;color:#06071e;border:2px solid #07082a}
+#splash .sl{color:#8f88c9;opacity:0;animation:rise .6s 1.6s forwards}
+</style>`);
+let tales=[];
+const feedPage=pages.feed;pages.feed=pages.home=async()=>{const html=await feedPage();const r=await db.from('stories').select('*,who:profiles!user_id(username,full_name,avatar_url)').gt('created_at',new Date(Date.now()-864e5).toISOString()).order('created_at');
+ tales=r.data||[];const users=[...new Map(tales.map(t=>[t.user_id,t.who]))].filter(([id])=>id!==me?.id),own=me&&tales.some(t=>t.user_id===me.id),p=me?ok(await db.from('profiles').select('full_name,avatar_url').eq('id',me.id).single()):{full_name:'+'};
+ const row=`<div class="stories"><div class="st">${own?`<button data-story="${me.id}">${av(p)}</button>`:`<button data-add-story>${av(p)}</button>`}${me?'<button class="plus" data-add-story aria-label="Add story">+</button>':''}<span>Your story</span></div>${users.map(([id,u])=>`<div class="st"><button data-story="${id}">${av(u)}</button><span translate="no">${esc(u.username)}</span></div>`).join('')}</div>`;
+ return html.replace(/<div class="stories">[\s\S]*?<\/div>(?=<article|<p class="mut">)/,()=>row)};
+const addStory=async(url,type)=>{ok(await db.from('stories').insert({url,type}));toast('Added to your story');delete seenPages[''];delete seenPages.home;render()};
+let storyTimer;const closeStory=()=>{clearTimeout(storyTimer);$('#story')?.remove()};
+const showStory=(list,n)=>{closeStory();const t=list[n];if(!t)return;
+ document.body.insertAdjacentHTML('beforeend',`<div id="story"><i></i><header>${av(t.who)} <b translate="no">${esc(t.who.username)}</b>${t.user_id===me?.id?`<button data-sdel="${t.id}">Delete</button>`:''}<button data-sx>✕</button></header>${t.type==='photo'?`<img src="${esc(t.url)}" alt="">`:`<video src="${esc(t.url)}" autoplay playsinline></video>`}</div>`);
+ const next=()=>showStory(list,n+1),run=s=>{$('#story i').style.animation=`grow ${s}s linear forwards`;storyTimer=setTimeout(next,s*1000)},v=$('#story video');
+ if(v){v.onloadedmetadata=()=>run(Math.min(isFinite(v.duration)?v.duration:15,60));v.play().catch(()=>{v.muted=true;v.play()})}else run(5);
+ $('#story').onclick=e=>{if(!e.target.closest('header'))next()}};
+document.addEventListener('click',async e=>{const t=e.target;try{
+ const s=t.closest('[data-story]')?.dataset.story;if(s)showStory(tales.filter(x=>x.user_id===s),0);
+ if(t.closest('[data-sx]'))closeStory();const d=t.closest('[data-sdel]')?.dataset.sdel;if(d){ok(await db.from('stories').delete().eq('id',d));closeStory();render()}
+ if(t.closest('[data-add-story]')){if(need())return;const i=document.createElement('input');i.type='file';i.accept='image/*,video/*';i.onchange=async()=>{const f=i.files[0];if(!f)return;try{toast('Uploading your story…');const path=await upload('media',f);await addStory(db.storage.from('media').getPublicUrl(path).data.publicUrl,f.type.startsWith('image')?'photo':'short')}catch(x){toast(x.message)}};i.click()}
+ const ts=t.closest('[data-tostory]');if(ts){const m=ts.closest('article').querySelector('video,img.media');await addStory(m.currentSrc||m.src,m.tagName==='VIDEO'?'short':'photo')}
+ const tile=t.closest('.gal>*');if(tile){e.preventDefault();const src=tile.getAttribute('src').replace('#t=0.1','');app.querySelector('.tabs [data-tab="list"]').click();[...app.querySelectorAll('[data-pane="list"] article')].find(a=>a.querySelector('video,img.media')?.getAttribute('src')===src)?.scrollIntoView()}}catch(x){toast(x.message)}});
+new MutationObserver(()=>{app.querySelectorAll('.ph a[href="#settings"]').length&&app.querySelectorAll('.ig details').forEach(d=>{if(!d.querySelector('[data-tostory]')&&d.closest('article').querySelector('video,img.media'))d.insertAdjacentHTML('beforeend','<button data-tostory>Add to story</button>')});app.querySelectorAll('.gal video').forEach(v=>v.controls=false)}).observe(app,{childList:true});
+let typing;document.addEventListener('input',e=>{const i=e.target;if(i.name!=='q'||!i.closest('[data-f="find"]'))return;clearTimeout(typing);typing=setTimeout(async()=>{
+ let box=$('#sug');if(!box){i.form.insertAdjacentHTML('afterend','<div id="sug"></div>');box=$('#sug')}const q=i.value.replace(/[^\p{L}\p{N}_ ]/gu,'').trim();if(!q){box.innerHTML='';return}
+ const [p,c]=await Promise.all([db.from('profiles').select('username,full_name,avatar_url').or(`username.ilike.%${q}%,full_name.ilike.%${q}%`).limit(5),db.from('posts').select('caption').ilike('caption',`%${q}%`).limit(20)]);if(i.value.replace(/[^\p{L}\p{N}_ ]/gu,'').trim()!==q)return;
+ const words=[...new Set((c.data||[]).flatMap(x=>x.caption.match(/#?[\p{L}\p{N}_]+/gu)||[]).filter(w=>w.toLowerCase().includes(q.toLowerCase())))].slice(0,6);
+ box.innerHTML=(p.data||[]).map(u=>`<a class="row" href="#u-${esc(u.username)}">${av(u)}<span translate="no"><b>${esc(u.username)}</b><br><small>${esc(u.full_name)}</small></span></a>`).join('')+words.map(w=>`<a class="row" href="#search-${encodeURIComponent(w.replace('#',''))}">🔍 ${esc(w)}</a>`).join('')||'<p class="mut">No matches yet.</p>'},250)});
+$('#bar').innerHTML=[['home','⌂','Home'],['reels','▶','Reels'],['create','⊕','Upload'],['search','⌕','Search'],['me','☺','Profile']].map(([h,i,t])=>`<a href="#${h}"><b translate="no">${i}</b>${t}</a>`).join('');
+const words=$('#splash p');if(words)words.innerHTML='Your skill is your future.<br>Build it. Share it. Earn from it.';
+document.head.insertAdjacentHTML('beforeend',`<style>
+.stories{gap:12px}.st{flex:0 0 78px;display:grid;justify-items:center;position:relative;font-size:.72rem}.st span{max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st button{background:none;box-shadow:none;padding:0}.st .ring{width:70px!important;height:70px!important;background:linear-gradient(45deg,#ffc233,#ff3b8d,#8b5cf6)!important}
+.st .plus{position:absolute;right:4px;top:46px;width:24px;height:24px;border-radius:50%;background:#fff;color:#06071e;border:2px solid #04051a;line-height:1}
+main:not(:has(.ph a[href="#settings"])) .ig header details{display:none}
+#story{position:fixed;inset:0;z-index:8;background:#000;display:grid;place-items:center}#story>img,#story>video{width:100%;height:100%;object-fit:contain;border-radius:0}
+#story i{position:absolute;top:6px;left:8px;height:3px;background:#fff;width:0;max-width:calc(100% - 16px)}@keyframes grow{to{width:100%}}
+#story header{position:absolute;top:16px;left:12px;right:8px;display:flex;gap:10px;align-items:center;z-index:1;text-shadow:0 1px 4px #000}#story header button{background:none;box-shadow:none}#story header [data-sx]{margin-left:auto}
+#sug .row{color:var(--ink);padding:8px 4px;border-bottom:1px solid var(--line)}
 </style>`);
