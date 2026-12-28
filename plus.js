@@ -22,8 +22,9 @@ const profile=async name=>{const p=ok(await db.from('profiles').select('*').eq('
  return `<div class="col pro"><div class="ph"><b translate="no">${esc(p.full_name)}</b>${own?'<a href="#create" aria-label="New post">＋</a><a href="#settings" aria-label="Settings">☰</a>':''}</div>
  <div class="top">${av(p)}<div><b translate="no">@${esc(p.username)}</b><div class="stats"><span><b>${all.length}</b>posts</span><span><b>${fans.count||0}</b>followers</span><span><b>${ing.count||0}</b>following</span></div></div></div>
  <p style="white-space:pre-wrap">${tags([p.bio,p.story].filter(Boolean).join('\n'))}</p>
- <div class="acts">${own?'<a class="btn soft" href="#edit">Edit profile</a>':`<button class="fl" data-uid="${p.id}">Follow</button><a class="btn soft" href="#chat-${p.id}">Message</a>`}<button class="soft" data-x="share" data-id="u-${esc(p.username)}">Share profile</button></div>
- <h3>Discover people</h3><div class="disc">${ok(ppl).filter(u=>u.id!==me?.id).map(u=>`<div class="card"><a href="#u-${esc(u.username)}">${av(u)}<b translate="no">${esc(u.username)}</b></a><button class="fl" data-uid="${u.id}">Follow</button></div>`).join('')}</div>
+ <div class="acts">${own?'<a class="btn soft" href="#edit">Edit profile</a>':`<button class="fl" data-uid="${p.id}">Follow</button><a class="btn soft" href="#chat-${p.id}">Message</a>`}${own?`<button class="soft" data-x="share" data-id="u-${esc(p.username)}">Share profile</button>`:''}</div>
+ ${own?`<h3>Discover people</h3><div class="disc">${ok(ppl).filter(u=>u.id!==me?.id).map(u=>`<div class="card"><a href="#u-${esc(u.username)}">${av(u)}<b translate="no">${esc(u.username)}</b></a><button class="fl" data-uid="${u.id}">Follow</button></div>`).join('')}</div>
+ `:''}
  <div class="tabs"><button data-tab="grid" class="on" aria-label="Posts">▦</button><button data-tab="reels" aria-label="Reels">▶</button><button data-tab="list" aria-label="Feed">☰</button></div>
  <div data-pane="grid">${grid(all.filter(i=>i.media_url))}</div><div data-pane="reels" hidden>${grid(all.filter(i=>i.type==='short'))}</div><div data-pane="list" hidden>${list(all,card,'No posts yet.')}</div></div>`};
 const eventCard=s=>`<a class="card ev" href="#s-${s.id}"><div class="ban"><span><b>${new Date(s.starts_at).getDate()}</b>${new Date(s.starts_at).toLocaleString('en',{month:'short'})}</span><em>${+s.price_etb?s.price_etb+' ETB':'Free'}</em></div><h3>${esc(s.title)}</h3><p>${av(s.host)} <span translate="no">${esc(s.host.full_name)}</span></p><small>🕒 ${when(s.starts_at)} · ${s.capacity} seats</small></a>`;
@@ -37,7 +38,7 @@ const chat=async other=>{if(need())return '';const m=ok(await db.from('messages'
 render=async function(){const k=location.hash.slice(1),[t,...r]=k.split('-'),id=r.join('-');
  $('#account').innerHTML=me?'<a href="#me">Profile</a> <a href="#dashboard">Dashboard</a> <button data-a="out">Log out</button>':'<a class="btn" href="#login">Log in</a>';
  try{if(k==='me'){if(need())return;location.hash='u-'+ok(await db.from('profiles').select('username').eq('id',me.id).single()).username;return}
- const h=t==='u'?await profile(id):t==='s'?await pages.event(id):t==='chat'?await chat(id):t==='search'?await pages.search(id):await (pages[k]||pages.home)();if(location.hash.slice(1)===k&&h!==undefined){if(!cached||seenPages[k]!==h)app.innerHTML=h;seenPages[k]=h;cached=false}}catch(e){console.error(e);app.innerHTML='<p>This page could not load. Please refresh.</p>'}};
+ const h=t==='u'?await profile(id):t==='s'?await pages.event(id):t==='chat'?await pages.chat(id):t==='search'?await pages.search(id):await (pages[k]||pages.home)();if(location.hash.slice(1)===k&&h!==undefined){if(!cached||seenPages[k]!==h)app.innerHTML=h;seenPages[k]=h;cached=false}}catch(e){console.error(e);app.innerHTML='<p>This page could not load. Please refresh.</p>'}};
 Object.assign(submit,{
  comment:async v=>{ok(await db.from('post_comments').insert({...v,user_id:me.id}));render()},
  msg:async v=>{ok(await db.from('messages').insert({...v,sender_id:me.id}));render()},
@@ -382,4 +383,43 @@ nav,#bar{background:rgba(3,8,30,.88)}select,input,textarea{background:#0a1437}.f
 .mh{background:#eaf0ff;color:#071033}.steps b{background:#a9c0ff;color:#071033}.mrow{border-left-color:#4f7cff}.mrow em{color:#8fb0ff}
 .chips button{border-color:#4f7cff;background:none}.chips .on,.xc em{background:#2f56d9}.xc{background:#0a1437;border-color:rgba(127,164,255,.3)}
 .xh{background:linear-gradient(rgba(2,6,26,.1),rgba(10,24,69,.93)),url(${PIC_X}) center/cover}
+</style>`);
+const hhmm=d=>new Date(d).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const WORD={follow:'started following you',like:'liked your post',comment:'commented on your post',message:'sent you a message'};
+const bubble=m=>`<div class="bb ${m.sender_id===me.id?'mine':''}">${m.body.startsWith(cfg.url+'/storage/')?`<img src="${esc(m.body)}" alt="Photo">`:esc(m.body)}<small>${hhmm(m.created_at)}</small></div>`;
+const thread=async o=>ok(await db.from('messages').select('*').or(`and(sender_id.eq.${me.id},recipient_id.eq.${o}),and(sender_id.eq.${o},recipient_id.eq.${me.id})`).order('created_at'));
+let count=0;
+const paintChat=async(o,force)=>{const box=$('.msgs');if(!box)return;const m=await thread(o);if(!force&&m.length===count)return;count=m.length;box.innerHTML=m.map(bubble).join('')||'<p class="mut">Say hello 👋</p>';box.scrollTop=box.scrollHeight};
+pages.chat=async o=>{if(need())return '';
+ if(o){const p=ok(await db.from('profiles').select('*').eq('id',o).single()),m=await thread(o);count=m.length;setTimeout(()=>{const b=$('.msgs');if(b)b.scrollTop=b.scrollHeight},50);
+  return `<div class="talk"><header><a href="#chat" aria-label="Back">‹</a>${av(p)}<a href="#u-${esc(p.username)}" translate="no"><b>${esc(p.full_name)}</b></a></header><div class="msgs">${m.map(bubble).join('')||'<p class="mut">Say hello 👋</p>'}</div><form data-f="msg"><input type="hidden" name="recipient_id" value="${o}"><label aria-label="Send photo">🖼<input type="file" data-pic="${o}" accept="image/*" hidden></label><input name="body" placeholder="Message…" autocomplete="off" required><button aria-label="Send">➤</button></form></div>`}
+ const m=ok(await db.from('messages').select('*,from:profiles!sender_id(id,username,full_name,avatar_url),to:profiles!recipient_id(id,username,full_name,avatar_url)').order('created_at',{ascending:false})),c=new Map();
+ m.forEach(x=>{const p=x.sender_id===me.id?x.to:x.from;if(!c.has(p.id))c.set(p.id,[p,x])});
+ return `<div class="col"><h2>Inbox</h2><a class="in" href="#activity"><span class="act-i">⚡</span><div><b>Activity and new followers</b><small>Likes, comments and follows</small></div>›</a>${[...c.values()].map(([p,x])=>`<a class="in" href="#chat-${p.id}">${av(p)}<div><b translate="no">${esc(p.full_name)}</b><small>${x.sender_id===me.id?'You: ':''}${x.body.startsWith('https://')?'📷 Photo':esc(x.body.slice(0,40))} · ${hhmm(x.created_at)}</small></div></a>`).join('')||'<p class="mut">Open a profile and tap Message to start.</p>'}<a class="btn" href="#people">Find people</a></div>`};
+submit.msg=async v=>{ok(await db.from('messages').insert({...v,sender_id:me.id}));const i=$('.talk [name=body]');if(i)i.value='';await paintChat(v.recipient_id,true)};
+document.addEventListener('change',async e=>{const o=e.target.dataset.pic,f=e.target.files?.[0];if(!o||!f)return;try{toast('Sending photo…');const path=await upload('media',f);await submit.msg({recipient_id:o,body:db.storage.from('media').getPublicUrl(path).data.publicUrl})}catch(x){toast(x.message)}});
+const notes=async()=>ok(await db.from('notifications').select('*,who:profiles!actor_id(username,full_name,avatar_url)').order('id',{ascending:false}).limit(30));
+pages.activity=async()=>{if(need())return;const n=await notes();await db.from('notifications').update({seen:true}).eq('seen',false);$('#bell i').textContent='';
+ return `<div class="col"><h2>Activity</h2>${n.map(x=>`<a class="in ${x.seen?'':'new'}" href="#${x.type==='message'?'chat-'+x.actor_id:x.type==='follow'?'u-'+x.who.username:'me'}">${av(x.who)}<div><b translate="no">${esc(x.who.username)}</b><small>${WORD[x.type]} · ${hhmm(x.created_at)}</small></div></a>`).join('')||'<p class="mut">Nothing new yet.</p>'}</div>`};
+$('#find').insertAdjacentHTML('afterend','<a id="bell" href="#activity" aria-label="Notifications">♡<i></i></a><a id="dm" href="#chat" aria-label="Messages">✉</a>');
+let lastNote=null,busy=false;
+setInterval(async()=>{if(!me||!db||busy||document.hidden)return;busy=true;try{
+ const h=location.hash;if(h.startsWith('#chat-'))await paintChat(h.slice(6));
+ const n=await notes(),fresh=n.filter(x=>!x.seen);$('#bell i').textContent=fresh.length||'';
+ const top=fresh[0];if(top&&lastNote!==null&&top.id>lastNote&&!(top.type==='message'&&h==='#chat-'+top.actor_id)){$('#pop')?.remove();document.body.insertAdjacentHTML('beforeend',`<a id="pop" href="#${top.type==='message'?'chat-'+top.actor_id:'activity'}">${av(top.who)}<span><b translate="no">${esc(top.who.username)}</b> ${WORD[top.type]}</span></a>`);navigator.vibrate?.(150);setTimeout(()=>$('#pop')?.remove(),5000)}
+ lastNote=Math.max(lastNote||0,n[0]?.id||0)}catch(x){console.error(x)}busy=false},4000);
+const sp=$('#splash');if(sp){sp.querySelector('i').style.backgroundImage='none';sp.querySelector('b')?.remove();sp.insertAdjacentHTML('beforeend','<small class="ld">Loading…</small>')}
+document.head.insertAdjacentHTML('beforeend',`<style>
+#splash{background:#000!important}#splash i{width:150px;height:150px;border-radius:42% 58% 55% 45%/50% 45% 55% 50%;background:radial-gradient(circle at 50% 50%,#000 52%,#0b1440 66%,#3b6cff 100%)!important;box-shadow:0 0 50px rgba(70,90,255,.55),inset 0 0 30px #6a4dff;animation:blob 2.4s linear infinite!important}
+@keyframes blob{33%{border-radius:60% 40% 38% 62%/58% 62% 38% 42%}66%{border-radius:38% 62% 62% 38%/42% 38% 62% 58%}to{transform:rotate(360deg)}}.ld{color:#8d93c9;animation:fade 1.2s infinite alternate}@keyframes fade{to{opacity:.3}}
+.pro{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}.pro>p{margin:0;line-height:1.7}.pro .acts{margin:4px 0}.pro .acts>*{padding:10px 8px;white-space:nowrap;display:block}
+#bell,#dm{font-size:1.5rem;position:relative;padding:0 6px;color:var(--ink)}#bell i{position:absolute;top:-4px;right:-4px;background:#ff3b5c;color:#fff;border-radius:99px;font:700 .65rem sans-serif;padding:0 5px}
+nav>#bell,nav>#dm,nav.open>#bell,nav.open>#dm{display:block;width:auto;padding:2px 6px}
+.in{display:flex;gap:14px;align-items:center;padding:12px 4px;color:var(--ink);animation:rise .4s both}.in div{flex:1;min-width:0}.in small{display:block;color:var(--mut);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.in .ring{width:54px;height:54px}.in.new{background:var(--card);border-radius:14px}
+.act-i{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#ff3b6b}
+.talk{position:fixed;inset:0;z-index:4;background:var(--bg);display:flex;flex-direction:column;max-width:600px;margin:auto}body:has(.talk) nav,body:has(.talk) #bar{display:none}.go main>.talk{animation:none}
+.talk header{display:flex;gap:12px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}.talk header>a:first-child{font-size:2rem;line-height:1}
+.msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}.bb{align-self:flex-start;max-width:76%;padding:10px 14px;border-radius:20px 20px 20px 6px;background:rgba(160,188,255,.14);overflow-wrap:anywhere;animation:rise .25s}.bb.mine{align-self:flex-end;border-radius:20px 20px 6px 20px;background:linear-gradient(135deg,#2f56d9,#7a4dff)}.bb small{display:block;font-size:.65rem;opacity:.6;text-align:right}.bb img{max-height:260px}
+.talk form{display:flex;gap:8px;align-items:center;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px))}.talk form input[name=body]{margin:0;border-radius:99px}.talk label{font-size:1.5rem}.talk form button{border-radius:50%;width:46px;height:46px;padding:0;flex:none}
+#pop{position:fixed;top:12px;left:12px;right:12px;max-width:480px;margin:auto;z-index:10;display:flex;gap:12px;align-items:center;padding:12px;border-radius:18px;background:#15214f;border:1px solid var(--line);color:#fff;box-shadow:0 10px 30px #000;animation:drop .35s}@keyframes drop{from{transform:translateY(-120%)}}
 </style>`);
