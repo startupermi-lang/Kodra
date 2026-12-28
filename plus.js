@@ -369,3 +369,17 @@ nav,#bar{background:rgba(25,11,46,.88)}select,input,textarea{background:#2a1247}
 .chips button{border-color:#8b4ae3;background:none}.chips .on,.xc em{background:#8b4ae3}.xc{background:#2a1247;border-color:rgba(194,164,244,.35)}
 .xh{background:linear-gradient(rgba(25,11,46,.1),rgba(74,29,120,.92)),url(${PIC_X}) center/cover}
 </style>`);
+document.head.insertAdjacentHTML('beforeend',`<style>
+:root{--bg:#02061a;--card:rgba(18,30,66,.55);--ink:#f2f6ff;--mut:#9fb0d8;--line:rgba(160,188,255,.16);--pri:#8fb0ff;--sun:#f2f6ff;--leaf:#4f7cff}
+body{background:radial-gradient(ellipse 90% 30% at 50% -4%,rgba(96,140,255,.55),rgba(40,70,170,.18) 55%,transparent 75%),#02061a fixed}
+h1,h2,.intro h2,#splash strong{background:linear-gradient(100deg,#fff 35%,#7fa4ff);-webkit-background-clip:text;background-clip:text;color:transparent}.mh h2{background:none;color:inherit}
+button,.btn{background:#2f56d9;border-radius:12px;box-shadow:0 8px 28px rgba(79,124,255,.35)}.sun,a.btn.sun{background:linear-gradient(#f5f8ff,#a9c0ff);color:#071033}
+.soft,a.btn.soft,.fl[data-on="1"]{background:rgba(160,188,255,.1)!important;border:1px solid var(--line);color:#f2f6ff}
+nav,#bar{background:rgba(3,8,30,.88)}select,input,textarea{background:#0a1437}.fd input,.fd textarea{background:none}#splash,#sheet{background:#02061a}
+#splash{background:radial-gradient(ellipse 100% 35% at 50% 0,rgba(110,160,255,.7),transparent 70%),#02061a}
+.card{box-shadow:inset 0 1px 0 rgba(160,188,255,.14)}.cover,.intro{background:radial-gradient(ellipse at 50% 130%,#dbe7ff,#4f7cff 30%,#0a1845 70%)}
+.ring,.st .ring{background:linear-gradient(45deg,#2f56d9,#7fa4ff,#eaf1ff)!important}
+.mh{background:#eaf0ff;color:#071033}.steps b{background:#a9c0ff;color:#071033}.mrow{border-left-color:#4f7cff}.mrow em{color:#8fb0ff}
+.chips button{border-color:#4f7cff;background:none}.chips .on,.xc em{background:#2f56d9}.xc{background:#0a1437;border-color:rgba(127,164,255,.3)}
+.xh{background:linear-gradient(rgba(2,6,26,.1),rgba(10,24,69,.93)),url(${PIC_X}) center/cover}
+</style>`);
